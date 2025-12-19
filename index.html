@@ -19,11 +19,8 @@ html, body {
   background:#eee;
   font-family:sans-serif;
 }
-
-/* ===== COMMON ===== */
 .hidden { display:none; }
 
-/* ===== TURN UI ===== */
 .turn-ui {
   width:380px;
   height:40px;
@@ -33,17 +30,9 @@ html, body {
   font-size:18px;
   line-height:40px;
 }
+.turn-ui.rotated { transform:rotate(180deg); }
+.turn-ui button { padding:6px 12px; font-size:14px; }
 
-.turn-ui.rotated {
-  transform:rotate(180deg);
-}
-
-.turn-ui button {
-  padding:6px 12px;
-  font-size:14px;
-}
-
-/* ===== BOARD ===== */
 #board {
   width:380px;
   height:380px;
@@ -65,7 +54,6 @@ html, body {
 .cell.center {
   background:#CBC;
 }
-
 .cell.center::before {
   content:"";
   position:absolute;
@@ -73,10 +61,9 @@ html, body {
   background:
     linear-gradient(135deg, #755 15px, transparent 0) top left,
     linear-gradient(225deg, #755 15px, transparent 0) top right,
-    linear-gradient(45deg, #755 15px, transparent 0) bottom left,
+    linear-gradient(45deg,  #755 15px, transparent 0) bottom left,
     linear-gradient(315deg, #755 15px, transparent 0) bottom right;
 }
-
 .cell.center::after {
   content:"";
   position:absolute;
@@ -85,7 +72,6 @@ html, body {
   border-radius:2px;
 }
 
-/* ===== PIECES ===== */
 .piece {
   width:70px;
   height:70px;
@@ -93,9 +79,8 @@ html, body {
   border:2px solid #000;
   border-radius:4px;
   box-sizing:border-box;
-  cursor: pointer;
+  cursor:pointer;
 }
-
 .brown { background:#A77; }
 .white { background:#DBA; }
 
@@ -104,32 +89,30 @@ html, body {
   position:absolute;
   inset:8px;
   border:4px solid #000;
-  border-radius:4px;
 }
-
 .piece.marked::after {
   content:"";
   position:absolute;
   inset:20px;
   border:13px solid #000;
-  border-radius:2px;
 }
 
-/* ===== SETUP ===== */
 #setup {
   width:380px;
   margin:30px auto;
 }
-
 .pattern {
-  margin:10px 0;
-  padding:10px;
-  border:1px solid #000;
-  border-radius:4px;
-  background:#fff;
-  cursor:pointer;
-  font-size:10px;
-  line-height:1;
+  width: 50px;
+  height: 50px;
+  margin: 10px 4px;
+  padding: 8px;
+  border: 1px solid #000;
+  border-radius: 4px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 10px;
+  line-height: 1;
+  float: left;
 }
 
 .icon-b { color:#A77; }
@@ -138,8 +121,8 @@ html, body {
 .icon-n { color:#000; }
 </style>
 </head>
+
 <body>
-<div class="box"></div>
 
 <div id="setup">
   <h3>初期配置を選択してください</h3>
@@ -160,6 +143,7 @@ const uiTop=document.getElementById('ui-top');
 const uiBottom=document.getElementById('ui-bottom');
 
 let board, pieces, turn, gameOver;
+let positionMap;
 
 /* ===== PATTERNS ===== */
 const patterns=[
@@ -190,7 +174,7 @@ zzzYz
 xzyzx`
 ];
 
-/* ===== ICON MAP ===== */
+/* ===== ICON ===== */
 const icon = ch => {
   if(ch==='x') return '<span class="icon-b">&#9632;</span>';
   if(ch==='X') return '<span class="icon-b">&#9633;</span>';
@@ -200,15 +184,12 @@ const icon = ch => {
   return '<span class="icon-n">&#9633;</span>';
 };
 
-/* ===== SETUP UI ===== */
-patterns.forEach((p,i)=>{
-  const div=document.createElement('div');
-  div.className='pattern';
-  div.dataset.p=i;
-  div.innerHTML=p.split('\n')
-    .map(r=>[...r].map(icon).join('')+'<br>').join('');
-  div.onclick=()=>startGame(p);
-  setupEl.appendChild(div);
+patterns.forEach(p=>{
+  const d=document.createElement('div');
+  d.className='pattern';
+  d.innerHTML=p.split('\n').map(r=>[...r].map(icon).join('')+'<br>').join('');
+  d.onclick=()=>startGame(p);
+  setupEl.appendChild(d);
 });
 
 /* ===== GAME INIT ===== */
@@ -218,8 +199,9 @@ function startGame(pattern){
   boardEl.innerHTML='';
   board=[...Array(SIZE)].map(()=>Array(SIZE).fill(null));
   pieces=[];
-  turn='brown';
+  turn='white';
   gameOver=false;
+  positionMap=new Map();
 
   for(let y=0;y<SIZE;y++){
     for(let x=0;x<SIZE;x++){
@@ -239,6 +221,7 @@ function startGame(pattern){
     });
   });
 
+  recordPosition();
   updateTurnUI();
 }
 
@@ -258,25 +241,20 @@ function createPiece(x,y,color,marked){
 
 /* ===== INPUT ===== */
 function setupControl(p){
-  let sx,sy,drag=false;
+  let sx,sy;
   const start=e=>{
     if(gameOver||p.color!==turn) return;
-    e.preventDefault();
     const t=e.touches?e.touches[0]:e;
     sx=t.clientX; sy=t.clientY;
-    drag=true;
     document.addEventListener('mouseup',end);
     document.addEventListener('touchend',end);
   };
   const end=e=>{
-    if(!drag) return;
-    drag=false;
     const t=e.changedTouches?e.changedTouches[0]:e;
     const dx=t.clientX-sx, dy=t.clientY-sy;
-    let dir;
-    if(Math.abs(dx)===Math.abs(dy)) dir=dy>0?'down':'up';
-    else if(Math.abs(dx)>Math.abs(dy)) dir=dx>0?'right':'left';
-    else dir=dy>0?'down':'up';
+    const dir=Math.abs(dx)>Math.abs(dy)
+      ?(dx>0?'right':'left')
+      :(dy>0?'down':'up');
     attemptMove(p,dir);
     document.removeEventListener('mouseup',end);
     document.removeEventListener('touchend',end);
@@ -285,7 +263,7 @@ function setupControl(p){
   p.el.addEventListener('touchstart',start,{passive:false});
 }
 
-/* ===== MOVE & RULES ===== */
+/* ===== MOVE ===== */
 function attemptMove(p,dir){
   let dx=0,dy=0;
   if(dir==='left')dx=-1;
@@ -302,7 +280,7 @@ function attemptMove(p,dir){
   }
   if(nx===p.x&&ny===p.y) return;
   if(!p.marked&&nx===2&&ny===2) return;
-  if(createsBlock(p,nx,ny)) return;
+  if(createsIllegalBlock(p,nx,ny)) return;
 
   board[p.y][p.x]=null;
   p.x=nx; p.y=ny;
@@ -313,70 +291,76 @@ function attemptMove(p,dir){
   if(p.marked&&nx===2&&ny===2){
     endGame(p.color); return;
   }
-  turn=turn==='brown'?'white':'brown';
+
+  turn=turn==='white'?'brown':'white';
   updateTurnUI();
+
+  if(recordPosition()>=3){
+    drawGame();
+  }
 }
 
-function createsBlock(piece, nx, ny){
-  // 移動前の囲まれ状態を記録
-  const before = new Map();
-  pieces.forEach(p=>{
-    if(p.marked){
-      before.set(p, isSurrounded(p));
-    }
-  });
+/* ===== FOUL MOVE ===== */
+function createsIllegalBlock(piece,nx,ny){
+  const opponent=piece.color==='white'?'brown':'white';
+  const ox=piece.x, oy=piece.y;
+  board[oy][ox]=null;
+  board[ny][nx]=piece;
+  piece.x=nx; piece.y=ny;
 
-  // temporary move
-  const ox = piece.x, oy = piece.y;
-  board[oy][ox] = null;
-  board[ny][nx] = piece;
-  piece.x = nx; piece.y = ny;
-
-  // move chaeck
-  const illegal = pieces.some(p =>
+  const illegal=pieces.some(p =>
     p.marked &&
-    !before.get(p) &&
-    isSurrounded(p)
+    p.color===opponent &&
+    isSurroundedByColor(p,piece.color)
   );
 
-  // rollback
-  piece.x = ox; piece.y = oy;
-  board[ny][nx] = null;
-  board[oy][ox] = piece;
-
+  piece.x=ox; piece.y=oy;
+  board[ny][nx]=null;
+  board[oy][ox]=piece;
   return illegal;
 }
 
-function isSurrounded(p){
-  const dirs = [
-    [1,0], [-1,0], [0,1], [0,-1]
-  ];
-  return dirs.every(([dx,dy])=>{
-    const x = p.x + dx;
-    const y = p.y + dy;
+function isSurroundedByColor(p,color){
+  return [[1,0],[-1,0],[0,1],[0,-1]].every(([dx,dy])=>{
+    const x=p.x+dx, y=p.y+dy;
     if(x<0||x>=SIZE||y<0||y>=SIZE) return true;
-    if(board[y][x]) return true;
-    return false;
+    const q=board[y][x];
+    return q && q.color===color;
   });
+}
+
+/* ===== REPETITION MOVE ===== */
+function recordPosition(){
+  let s=turn+':';
+  for(let y=0;y<SIZE;y++){
+    for(let x=0;x<SIZE;x++){
+      const p=board[y][x];
+      s+=p?(p.color[0]+(p.marked?'M':'N')):'.';
+    }
+  }
+  const c=(positionMap.get(s)||0)+1;
+  positionMap.set(s,c);
+  return c;
 }
 
 /* ===== UI ===== */
 function updateTurnUI(){
   uiTop.textContent='';
   uiBottom.textContent='';
-  if(turn==='brown') uiTop.textContent='あなたの番です';
-  else uiBottom.textContent='あなたの番です';
+  (turn==='white'?uiBottom:uiTop).textContent='あなたの番です';
 }
 
 function endGame(winner){
   gameOver=true;
-  if(winner==='brown'){
-    uiTop.textContent='勝利';
-    uiBottom.innerHTML='<button onclick="resetGame()">次のゲーム</button>';
-  }else{
-    uiBottom.textContent='勝利';
-    uiTop.innerHTML='<button onclick="resetGame()">次のゲーム</button>';
-  }
+  const msg='勝利 <button onclick="resetGame()">次のゲーム</button>';
+  (winner==='white'?uiBottom:uiTop).innerHTML=msg;
+}
+
+function drawGame(){
+  gameOver=true;
+  const msg='引分 <button onclick="resetGame()">次のゲーム</button>';
+  uiTop.innerHTML=msg;
+  uiBottom.innerHTML=msg;
 }
 
 function resetGame(){
